@@ -12,7 +12,7 @@ hasCustomWhat=; [ -n "$DATEDIFF_WHAT" ] && hasCustomWhat=t
 : ${DATEDIFF_COMMAND:=$(basename "$0")}
 : ${DATEDIFF_WHAT:='the difference between two DATEs or TIMEs / the passed DATE or TIME and now'}
 : ${DATEDIFF_SINGLE_INPUT_ARGS:='-f|--file FILE [-f ...]|DATE|TIME'}
-: ${DATEDIFF_INPUT_ARGS:="(${DATEDIFF_SINGLE_INPUT_ARGS}) [DATE|TIME]"}
+: ${DATEDIFF_INPUT_ARGS="(${DATEDIFF_SINGLE_INPUT_ARGS}) [DATE|TIME]"}
 : ${DATEDIFF_ADDITIONAL_EXIT_STATUS:='    4	Invalid DATE(s) / TIME(s) passed.
     5	A FILE could not be read.
     99	Empty input; no DATE / TIME could be read.'}
@@ -77,7 +77,7 @@ printShortUsage()
 Calculate ${DATEDIFF_WHAT}, and print it in flexible units depending on the magnitude of the difference.
 HELPDESCRIPTION
     echo
-    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... [-o|--output ${availableOutputFormats} ${precisionArgs}] $prefixSuffixArgs $outputInfluencingOptions $DATEDIFF_INPUT_ARGS"
+    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... [-o|--output ${availableOutputFormats} ${precisionArgs}] $prefixSuffixArgs $outputInfluencingOptions ${DATEDIFF_INPUT_ARGS:-$DATEDIFF_SINGLE_INPUT_ARGS}"
     echo
     if [ ! "$hasCustomWhat" ]; then
 	cat <<HELPDESCRIPTION
@@ -106,8 +106,10 @@ future.
 TIMESPAN can be ${timespanFormat}.
 HELPDESCRIPTION
     echo
-    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT $DATEDIFF_INPUT_ARGS"
-    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN $DATEDIFF_INPUT_ARGS"
+    if [ -n "$DATEDIFF_INPUT_ARGS" ]; then
+	printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT $DATEDIFF_INPUT_ARGS"
+	printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN $DATEDIFF_INPUT_ARGS"
+    fi
     printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT|DATE|\"today TIME\" $DATEDIFF_SINGLE_INPUT_ARGS"
     printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN|DATE|\"today TIME\" $DATEDIFF_SINGLE_INPUT_ARGS"
     echo
@@ -164,6 +166,9 @@ whereas "-le 1d" would yield true as long as the actual difference is within
 			differences.
     --prefix PREFIX	Put PREFIX before the output.
     --suffix SUFFIX	Append SUFFIX at the end.
+HELPTEXT
+    if [[ "${DATEDIFF_INPUT_ARGS:-$DATEDIFF_SINGLE_INPUT_ARGS}" = *'-f|--file FILE'* ]]; then
+	cat <<HELPTEXT
     --file|-f FILE	Read DATE(s) / TIME(s) (one per line, possibly followed
 			by tab-separated other content, which is taken over to
 			the output; empty DATE / TIME is tolerated) from FILE.
@@ -174,6 +179,9 @@ whereas "-le 1d" would yield true as long as the actual difference is within
 			following content (instead of the default tab
 			character). Unlike AWK, does not support a regular
 			expression here.
+HELPTEXT
+    fi
+    cat <<HELPTEXT
 $DATEDIFF_ADDITIONAL_OPTIONS
 EXIT STATUS:
     0	Complete success.
