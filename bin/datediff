@@ -13,6 +13,9 @@ hasCustomWhat=; [ -n "$DATEDIFF_WHAT" ] && hasCustomWhat=t
 : ${DATEDIFF_WHAT:='the difference between two DATEs or TIMEs / the passed DATE or TIME and now'}
 : ${DATEDIFF_SINGLE_INPUT_ARGS:='-f|--file FILE [-f ...]|DATE|TIME'}
 : ${DATEDIFF_INPUT_ARGS="(${DATEDIFF_SINGLE_INPUT_ARGS}) [DATE|TIME]"}
+[[ "${DATEDIFF_INPUT_ARGS:-$DATEDIFF_SINGLE_INPUT_ARGS}" = *'-f|--file FILE'* ]] \
+    && hasFileArg=t \
+    || hasFileArg=
 : ${DATEDIFF_ADDITIONAL_EXIT_STATUS:='    4	Invalid DATE(s) / TIME(s) passed.
     5	A FILE could not be read.
     99	Empty input; no DATE / TIME could be read.'}
@@ -38,8 +41,8 @@ getShortUsage()
 	    printf %s "${timespanFormat}|${timeslotParameters}";;
 	comparisons)
 	    printf %s "${newerOlderArgs} | ${comparisonArgs} | ${timeslotArgs} ${comparisonInfluencingOptions}";;
-	filter)
-	    local fieldSeparatorArg='[-F|--field-separator FS]'; [ -n "${fieldSeparator+t}" ] && fieldSeparatorArg=''
+	filter)	# For clients that pass --filter; i.e. the --filter flag isn't itself included in the usage.
+	    local fieldSeparatorArg="[-F|--field-separator FS]"; [ -n "${fieldSeparator+t}" ] && fieldSeparatorArg=''
 	    printf %s "${fieldSeparatorArg}${fieldSeparatorArg:+ }${newerOlderArgs}|DATE|\"today TIME\" | ${comparisonArgs}|DATE|\"today TIME\" | ${timeslotArgs} ${comparisonInfluencingOptions}";;
 	output)
 	    printf %s "-o|--output ${availableOutputFormats} ${precisionArgs}] $prefixSuffixArgs $outputInfluencingOptions";;
@@ -61,9 +64,9 @@ HELPTEXT
 	    ;;
 	filter)
 	    cat <<HELPTEXT
-    ${newerOlderOptions} [-]TIMESPAN|TIMESLOT|DATE|"today TIME" | $comparisonOptions ${timespanFormat}|DATE|"today TIME"  | $timeslotOptions $timeslotParameters ${comparisonInfluencingOptions}
+    ${newerOlderOptions} [-]TIMESPAN|TIMESLOT|DATE|"today TIME" | $comparisonOptions ${timespanFormat}|DATE|"today TIME" | $timeslotOptions $timeslotParameters ${comparisonInfluencingOptions}
 			Only print those ${what:-lines} that match the
-			TIMESPAN|TIMESLOT|DATE|"today TIME"  comparison.
+			TIMESPAN|TIMESLOT|DATE|"today TIME" comparison.
 HELPTEXT
 	    ;;
 	*)  echo "ERROR: Unknown long usage topic \"$1\"!" >&2; return 2;;
@@ -110,11 +113,11 @@ TIMESPAN can be ${timespanFormat}.
 HELPDESCRIPTION
     echo
     if [ -n "$DATEDIFF_INPUT_ARGS" ]; then
-	printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT $DATEDIFF_INPUT_ARGS"
-	printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN $DATEDIFF_INPUT_ARGS"
+	printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT ${hasFileArg:+[--filter] }$DATEDIFF_INPUT_ARGS"
+	printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN ${hasFileArg:+[--filter] }$DATEDIFF_INPUT_ARGS"
     fi
-    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT|DATE|\"today TIME\" $DATEDIFF_SINGLE_INPUT_ARGS"
-    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN|DATE|\"today TIME\" $DATEDIFF_SINGLE_INPUT_ARGS"
+    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $newerOlderOptions [-]TIMESPAN|TIMESLOT|DATE|\"today TIME\" ${hasFileArg:+[--filter] }$DATEDIFF_SINGLE_INPUT_ARGS"
+    printf 'Usage: %q %s\n' "$DATEDIFF_COMMAND" "... $comparisonOptions [-]TIMESPAN|DATE|\"today TIME\" ${hasFileArg:+[--filter] }$DATEDIFF_SINGLE_INPUT_ARGS"
     $LONGUSAGE echo
     $LONGUSAGE cat <<HELPDESCRIPTION
 Test whether ${DATEDIFF_WHAT} falls inside / outside TIMESLOT.
@@ -157,7 +160,7 @@ whereas "-le 1d" would yield true as long as the actual difference is within
     --prefix PREFIX	Put PREFIX before the output.
     --suffix SUFFIX	Append SUFFIX at the end.
 HELPTEXT
-    if [[ "${DATEDIFF_INPUT_ARGS:-$DATEDIFF_SINGLE_INPUT_ARGS}" = *'-f|--file FILE'* ]]; then
+    if [ "$hasFileArg" ]; then
 	$LONGUSAGE cat <<HELPTEXT
     --file|-f FILE	Read DATE(s) / TIME(s) (one per line, possibly followed
 			by tab-separated other content, which is taken over to
@@ -169,15 +172,17 @@ HELPTEXT
 			following content (instead of the default tab
 			character). Unlike AWK, does not support a regular
 			expression here.
+    --filter		Only print those lines from the input FILE that match
+			the comparison.
 HELPTEXT
     fi
     $LONGUSAGE cat <<HELPTEXT
 $DATEDIFF_ADDITIONAL_OPTIONS
 EXIT STATUS:
-    0	Complete success.
-	With --filter: At least one date passed the comparison.
-    1	The comparison failed; at least one DATE / TIME did not pass it.
-	With --filter: No date passed the comparison.
+    0	Complete success.${hasFileArg:+
+	With --filter: At least one date passed the comparison.}
+    1	The comparison failed; at least one DATE / TIME did not pass it.${hasFileArg:+
+	With --filter: No date passed the comparison.}
     2	Bad invocation, wrong or missing command-line arguments.
 $DATEDIFF_ADDITIONAL_EXIT_STATUS
 HELPTEXT
@@ -351,7 +356,7 @@ do
 	--field-separator|-F)
 			shift; fieldSeparator="${1:?}"; shift; parameter filter;;
 
-	--filter)	shift; dateArgOffset=0; isSuccessOutput=t; outputFormat=empty; isFilter=t; statusHandler=handleFilterStatus; option;;
+	--filter)	shift; dateArgOffset=0; isSuccessOutput=t; outputFormat=empty; isFilter=t; statusHandler=handleFilterStatus; option filter;;
 
 	--)		endOfOptionsAndParameters; [ "$hasDifference" ] || shift; break;;
 	-*)		noUnderstand; { echo "ERROR: Unknown option \"$1\"!"; echo; printUsage "$0"; } >&2; exit 2;;
