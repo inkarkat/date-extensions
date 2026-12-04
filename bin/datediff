@@ -53,19 +53,20 @@ getLongUsage()
 {
     local topic="$1"; shift
     local what="$1"; shift
+    local action="$1"; shift
     local -r timespanFormat="$(durationToSeconds --get-short-usage format 2>/dev/null)"
     case "$topic" in
 	comparisons)
 	    cat <<HELPTEXT
     ${newerOlderOptions} [-]TIMESPAN|TIMESLOT | $comparisonOptions $timespanFormat | $timeslotOptions $timeslotParameters ${comparisonInfluencingOptions}
-			Only print those ${what:-lines} that match the
+			Only ${action:-print} those ${what:-lines} that match the
 			TIMESPAN|TIMESLOT comparison.
 HELPTEXT
 	    ;;
 	filter)
 	    cat <<HELPTEXT
     ${newerOlderOptions} [-]TIMESPAN|TIMESLOT|DATE|"today TIME" | $comparisonOptions ${timespanFormat}|DATE|"today TIME" | $timeslotOptions $timeslotParameters ${comparisonInfluencingOptions}
-			Only print those ${what:-lines} that match the
+			Only ${action:-print} those ${what:-lines} that match the
 			TIMESPAN|TIMESLOT|DATE|"today TIME" comparison.
 HELPTEXT
 	    ;;
