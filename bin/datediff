@@ -683,7 +683,7 @@ diffOneDate()
 			printOne "$best"
 			;;
 	precise)	[ -n "$preciseDiff" ] || preciseDiff="$(getPreciseDiff)" || exit $?
-			printf '%s%s%s%s\n' "$prefixAndDirectionPrefix" "$preciseDiff" "$suffixAndDirectionSuffix" "$addendum"
+			printf '%s%s%s\n' "$prefixAndDirectionPrefix" "$preciseDiff" "$suffixAndDirectionSuffix"
 			;;
 	all)		preciseDiff="$(getPreciseDiff)" || exit $?
 			[ -n "$preciseDiff" ] && [[ "$preciseDiff" =~ [\ :] ]] && diffInUnits+=("$preciseDiff")
