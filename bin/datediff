@@ -28,7 +28,7 @@ readonly newerOlderOptions='--newer|--older'
 readonly comparisonOptions='-lt|-le|-eq|-ne|-ge|-gt'
 readonly timeslotOptions='-w|--within|-W|--outside'
 readonly comparisonInfluencingOptions='[-a|--absolute]'
-readonly outputInfluencingOptions='[--short-units] [-A|--always-output|-S|--success-output] [-a|--absolute|[--output-positive|--output-inverted] [--no-direction]]'
+readonly outputInfluencingOptions='[--short-units] [-A|--always-output|-S|--success-output] [-a|--absolute|[--output-positive|--output-inverted] [--no-direction]] [--output-seconds-first]'
 getShortUsage()
 {
     local -r newerOlderArgs="$newerOlderOptions [-]TIMESPAN|TIMESLOT"
@@ -157,6 +157,10 @@ whereas "-le 1d" would yield true as long as the actual difference is within
 			future dates are negative. Does not affect "in / ago".
     --no-direction	No "in / ago" when comparing to now / passed
 			differences.
+    --output-seconds-first
+			Include the difference in seconds (followed by FS / a
+			tab) before the normal output (and any PREFIX), so that
+			it can be sorted numerically.
     --prefix PREFIX	Put PREFIX before the output.
     --suffix SUFFIX	Append SUFFIX at the end.
 HELPTEXT
@@ -279,6 +283,7 @@ hasDifference=
 secondsDiff=
 daysDiff=
 outputFormat="$DATEDIFF_OUTPUT_FORMAT"
+isOutputSecondsFirst=
 isAlwaysOutput=
 isSuccessOutput=
 typeset -a secondsToDurationArgs=()
@@ -334,6 +339,8 @@ do
 			shift; outputSign=inverted; option;;
 	--no-direction)	shift; isDirection=; option;;
 	--output|-o)	shift; outputFormat="${1:?}"; shift; parameter;;
+	--output-seconds-first)
+			shift; isOutputSecondsFirst=t; option;;
 	--prefer-clock|--long-units)
 			secondsToDurationArgs+=("$1"); shift; option;;
 	--precision|-p|--precision-width|-P|--width|-w)
@@ -471,19 +478,19 @@ printCalculated()
     local divisor=$1; shift
     local unitDiff=$(divround $((100 * diff / divisor)))
     local flooredDiff="${unitDiff%.*}"
-    printf '%s%d%s%s\n' "$prefix" $flooredDiff "$suffix" "$addendum"
+    printf '%s%s%d%s%s\n' "${isOutputSecondsFirst:+${sigil}${secondsDiff}${fieldSeparator}}" "$prefix" $flooredDiff "$suffix" "$addendum"
 }
 printOriginal()
 {
-    printf '%s%s%s%s\n' "$prefix" "${1?}" "$suffix" "$addendum"
+    printf '%s%s%s%s%s\n' "${isOutputSecondsFirst:+${sigil}${secondsDiff}${fieldSeparator}}" "$prefix" "${1?}" "$suffix" "$addendum"
 }
 printSingleUnit()
 {
-    printf '%s%d%s%s\n' "$prefix" "${1:?}" "$suffix" "$addendum"
+    printf '%s%s%d%s%s\n' "${isOutputSecondsFirst:+${sigil}${secondsDiff}${fieldSeparator}}" "$prefix" "${1:?}" "$suffix" "$addendum"
 }
 printOne()
 {
-    printf '%s%s%s\n' "$prefixAndDirectionPrefix" "${1:?}" "$suffixAndDirectionSuffix"
+    printf '%s%s%s%s\n' "$prefixAndDirectionPrefix" "${1:?}" "$suffixAndDirectionSuffix"
 }
 
 getPreciseDiff()
@@ -617,8 +624,6 @@ diffOneDate()
 	    preciseDiff='in 1d'
 	fi
     fi
-    local prefixAndDirectionPrefix="${prefix}${directionPrefix}"
-    local suffixAndDirectionSuffix="${directionSuffix}${suffix}${addendum}"
 
     case "$outputSign" in
 	'')	    ;;
@@ -635,6 +640,9 @@ diffOneDate()
 		    ;;
 	*)	    printf >&2 'ASSERT: Unhandled outputSign: %s\n' "$outputSign"; exit 3;;
     esac
+
+    local prefixAndDirectionPrefix="${isOutputSecondsFirst:+${sigil}${secondsDiff}${fieldSeparator}}${prefix}${directionPrefix}"
+    local suffixAndDirectionSuffix="${directionSuffix}${suffix}${addendum}"
 
     addDiffUnit   "$secondsDiff" s second
     calculateUnit "$secondsDiff" m minute 60
@@ -698,7 +706,7 @@ diffOneDate()
 			done
 			[ -n "$preciseDiff" ] && [[ "$preciseDiff" =~ [\ :] ]] && alternatives+=("${directionPrefix}${preciseDiff}${directionSuffix}")
 			[ ${#diffInUnits[@]} -gt 1 ] && alternatives+=("$(joinBy ${directionPrefix:+--prefix "$directionPrefix"} ${directionSuffix:+--suffix "$directionSuffix"} ' = ' "${diffInUnits[@]}")")
-			joinBy --prefix "${prefix}[" --suffix "]${suffix}${addendum}" '|' "${alternatives[@]}"
+			joinBy --prefix "${isOutputSecondsFirst:+${sigil}${secondsDiff}${fieldSeparator}}${prefix}[" --suffix "]${suffix}${addendum}" '|' "${alternatives[@]}"
 			;;
 	*)		printf >&2 'ERROR: Invalid output format: %s\n' "$outputFormat"; exit 2;;
     esac
