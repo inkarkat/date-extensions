@@ -31,7 +31,7 @@ do
 			format=("$1"); shift;;
 	--to|-t)	shift; baseDate="$("$DATE" --date="${1:?}" +%s)" || exit 2; shift;;
 	--)		shift; break;;
-	-*)		{ echo "ERROR: Unknown option \"$1\"!"; echo; printUsage "$0"; } >&2; exit 2;;
+	-[-[:alpha:]]*)	{ echo "ERROR: Unknown option \"$1\"!"; echo; printUsage "$0"; } >&2; exit 2;;
 	*)		break;;
     esac
 done
